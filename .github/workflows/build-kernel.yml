@@ -29,21 +29,22 @@ jobs:
           ~/.bin/repo init -u https://github.com/sm4450-development/kernel_manifest.git -b android12-5.10-sky --depth=1
           ~/.bin/repo sync -c -j$(nproc) --force-sync --no-clone-bundle --no-tags
 
-      - name: Expose clang in /usr/local/bin and link r510928
+      - name: Prepare clang links cleanly
         run: |
           cd ~/kernel_ws
           REAL_CLANG=$(find prebuilts* -type f -name "clang" 2>/dev/null | head -n 1)
           echo "Real clang: $REAL_CLANG"
           if [ -n "$REAL_CLANG" ]; then
-            SRC_BIN=$(dirname "$REAL_CLANG")
+            SRC_BIN=$(cd "$(dirname "$REAL_CLANG")" && pwd)
             DEST_BIN="$PWD/prebuilts-master/clang/host/linux-x86/clang-r510928/bin"
             mkdir -p "$DEST_BIN"
+            sudo mkdir -p /usr/local/bin
             for tool in "$SRC_BIN"/*; do
               name=$(basename "$tool")
-              ln -sf "$tool" "$DEST_BIN/$name"
-              sudo ln -sf "$tool" "/usr/local/bin/$name"
+              ln -sfn "$tool" "$DEST_BIN/$name" || true
+              sudo ln -sfn "$tool" "/usr/local/bin/$name" || true
             done
-            /usr/local/bin/clang --version | head -n 2
+            ls -la /usr/local/bin/clang "$DEST_BIN/clang" || true
           fi
 
       - name: Enable AR9271 and RTL Wi-Fi modules safely
@@ -73,8 +74,10 @@ jobs:
       - name: Build kernel with build.sh
         run: |
           cd ~/kernel_ws
+          REAL_CLANG=$(find prebuilts* -type f -name "clang" 2>/dev/null | head -n 1)
+          SRC_BIN=$(cd "$(dirname "$REAL_CLANG")" && pwd)
           chmod +x ./build.sh
-          CC=/usr/local/bin/clang HOSTCC=/usr/local/bin/clang LLVM=1 LLVM_IAS=1 ./build.sh
+          PATH="$SRC_BIN:/usr/local/bin:$PATH" CC=clang HOSTCC=clang LLVM=1 LLVM_IAS=1 ./build.sh
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
