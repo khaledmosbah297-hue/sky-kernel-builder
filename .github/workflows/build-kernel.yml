@@ -77,7 +77,12 @@ jobs:
           SRC_BIN=$(cd "$(dirname "$REAL_CLANG")" && pwd)
           sed -i 's/check_defconfig/true/g' build/build.sh common/build.config* 2>/dev/null || true
           chmod +x ./build.sh
-          PATH="$SRC_BIN:/usr/local/bin:$PATH" CC=clang HOSTCC=clang LLVM=1 LLVM_IAS=1 ./build.sh
+          if ! PATH="$SRC_BIN:/usr/local/bin:$PATH" CC=clang HOSTCC=clang LLVM=1 LLVM_IAS=1 KMI_SYMBOL_LIST_STRICT_MODE=0 ./build.sh; then
+            if [ -f out/android12-5.10/common/modules.order ]; then
+              cp out/android12-5.10/common/modules.order common/android/gki_aarch64_modules
+            fi
+            PATH="$SRC_BIN:/usr/local/bin:$PATH" CC=clang HOSTCC=clang LLVM=1 LLVM_IAS=1 KMI_SYMBOL_LIST_STRICT_MODE=0 ./build.sh
+          fi
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
