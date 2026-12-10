@@ -1,0 +1,70 @@
+name: Build Redmi 12 5G (sky) Kernel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /etc/apt/sources.list.d/* /usr/local/lib/android /opt/ghc
+          df -h
+
+      - name: Install build dependencies and repo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-core gnupg flex bison build-essential zip curl zlib1g-dev \
+            libc6-dev-i386 libncurses5-dev x11proto-core-dev libx11-dev lib32z1-dev \
+            libgl1-mesa-dev libxml2-utils xsltproc unzip fontconfig python3 python3-pip cpio libssl-dev bc
+          mkdir -p ~/.bin
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo > ~/.bin/repo
+          chmod a+rx ~/.bin/repo
+          echo "$HOME/.bin" >> $GITHUB_PATH
+
+      - name: Repo init and sync
+        run: |
+          mkdir -p ~/kernel_ws && cd ~/kernel_ws
+          ~/.bin/repo init -u https://github.com/sm4450-development/kernel_manifest.git -b android12-5.10-sky --depth=1
+          ~/.bin/repo sync -c -j$(nproc) --force-sync --no-clone-bundle --no-tags
+
+      - name: Enable AR9271 and RTL Wi-Fi modules safely
+        run: |
+          cd ~/kernel_ws/common
+          CFG_FILE=$(find arch/arm64/configs -maxdepth 2 -name "*sky*defconfig" -o -name "gki_defconfig" | head -n 1)
+          echo "Using config: $CFG_FILE"
+          if [ -n "$CFG_FILE" ] && [ -f scripts/config ]; then
+            ./scripts/config --file "$CFG_FILE" \
+              -e CFG80211 \
+              -e MAC80211 \
+              -e WLAN \
+              -e WLAN_VENDOR_ATH \
+              -m ATH9K_HTC \
+              -e WLAN_VENDOR_REALTEK \
+              -m RTL8XXXU \
+              -m RTL8187 \
+              -m RTL8192CU \
+              -m RTL8192CE \
+              -m RTL8192SE \
+              -m RTL8192DE \
+              -m RTL8723AE \
+              -m RTL8723BE \
+              -m RTL8821AE || true
+          fi
+
+      - name: Build kernel with build.sh
+        run: |
+          cd ~/kernel_ws
+          chmod +x ./build.sh
+          ./build.sh
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sky-kernel-artifacts
+          path: |
+            ~/kernel_ws/out/**/Image*
+            ~/kernel_ws/out/**/*.ko
+            ~/kernel_ws/AnyKernel3/*.zip
+          if-no-files-found: warn
