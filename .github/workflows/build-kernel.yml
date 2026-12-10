@@ -29,7 +29,7 @@ jobs:
           ~/.bin/repo init -u https://github.com/sm4450-development/kernel_manifest.git -b android12-5.10-sky --depth=1
           ~/.bin/repo sync -c -j$(nproc) --force-sync --no-clone-bundle --no-tags
 
-      - name: Populate clang-r510928 bin from existing clang
+      - name: Expose clang in /usr/local/bin and link r510928
         run: |
           cd ~/kernel_ws
           REAL_CLANG=$(find prebuilts* -type f -name "clang" 2>/dev/null | head -n 1)
@@ -41,8 +41,9 @@ jobs:
             for tool in "$SRC_BIN"/*; do
               name=$(basename "$tool")
               ln -sf "$tool" "$DEST_BIN/$name"
+              sudo ln -sf "$tool" "/usr/local/bin/$name"
             done
-            ls -la "$DEST_BIN/clang"
+            /usr/local/bin/clang --version | head -n 2
           fi
 
       - name: Enable AR9271 and RTL Wi-Fi modules safely
@@ -73,7 +74,7 @@ jobs:
         run: |
           cd ~/kernel_ws
           chmod +x ./build.sh
-          ./build.sh
+          CC=/usr/local/bin/clang HOSTCC=/usr/local/bin/clang LLVM=1 LLVM_IAS=1 ./build.sh
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
