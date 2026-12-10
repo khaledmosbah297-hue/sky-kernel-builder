@@ -77,7 +77,7 @@ jobs:
           SRC_BIN=$(cd "$(dirname "$REAL_CLANG")" && pwd)
           sed -i 's/check_defconfig/true/g' build/build.sh common/build.config* 2>/dev/null || true
           chmod +x ./build.sh
-          PATH="$SRC_BIN:/usr/local/bin:$PATH" CC=clang HOSTCC=clang LLVM=1 LLVM_IAS=1 SKIP_DEFCONFIG=1 ./build.sh
+          PATH="$SRC_BIN:/usr/local/bin:$PATH" CC=clang HOSTCC=clang LLVM=1 LLVM_IAS=1 ./build.sh
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
