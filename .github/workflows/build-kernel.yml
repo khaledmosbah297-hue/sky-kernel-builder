@@ -29,6 +29,21 @@ jobs:
           ~/.bin/repo init -u https://github.com/sm4450-development/kernel_manifest.git -b android12-5.10-sky --depth=1
           ~/.bin/repo sync -c -j$(nproc) --force-sync --no-clone-bundle --no-tags
 
+      - name: Ensure Clang toolchain is available
+        run: |
+          cd ~/kernel_ws
+          CLANG_BIN=$(find prebuilts* -type f -name "clang" 2>/dev/null | head -n 1)
+          if [ -z "$CLANG_BIN" ]; then
+            mkdir -p prebuilts/clang/host/linux-x86
+            git clone --depth=1 https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 -b android13-release prebuilts/clang/host/linux-x86
+            CLANG_BIN=$(find prebuilts/clang/host/linux-x86 -type f -name "clang" | head -n 1)
+          fi
+          echo "Found clang at: $CLANG_BIN"
+          if [ -n "$CLANG_BIN" ]; then
+            CLANG_DIR=$(dirname "$CLANG_BIN")
+            echo "$CLANG_DIR" >> $GITHUB_PATH
+          fi
+
       - name: Enable AR9271 and RTL Wi-Fi modules safely
         run: |
           cd ~/kernel_ws/common
